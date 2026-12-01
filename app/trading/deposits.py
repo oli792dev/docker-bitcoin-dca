@@ -1,7 +1,7 @@
 """Import booked fiat deposits without changing Bitcoin accounting or CSV exports."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from app.data.activity import activity_records_by_id, append_activity_records
@@ -132,10 +132,13 @@ def sync_deposits(
             stored[record_id] = record
     # Insert before advancing the checkpoint; retrying the same exchange IDs is harmless.
     inserted = _persist_deposits(new_records) if new_records else 0
+    # shortcut: routine checks revisit seven days for delayed records; older
+    # entries need a history import unless an unresolved credit still covers them.
+    history_start = datetime.fromisoformat(observation["historyStartAt"])
+    observation["historyStartAt"] = max(history_start, now - timedelta(days=7)).isoformat()
+
     if not pending:
-        if records:
-            observation["confirmed"] = records
-        return observation["confirmed"], inserted
+        return _remember_deposit(observation, records), inserted
     verified = False
     if booked is not None and "bookedBaseline" in pending:
         classifier = getattr(type(api), "non_deposit_balance_change", None)
@@ -161,6 +164,21 @@ def sync_deposits(
         verified = Decimal(pending["balanceBaseline"]) + deposit_total == balance
     if verified:
         observation.pop("pending", None)
-        if records:
-            observation["confirmed"] = records
+        return _remember_deposit(observation, records), inserted
     return observation["confirmed"], inserted
+
+
+def _remember_deposit(observation: FiatObservation, records: list[DepositActivity]) -> list[DepositActivity]:
+    # The scheduler only needs the latest positive deposit to recognize funding
+    # after it ages out of the retrieval window. SQLite stores the full ledger.
+    latest = max(
+        (
+            record
+            for record in [*observation["confirmed"], *records]
+            if Decimal(record["row"]["amount"]) > Decimal(record["row"].get("fee", "0"))
+        ),
+        key=lambda record: datetime.fromisoformat(record["row"]["datetime"]),
+        default=None,
+    )
+    observation["confirmed"] = [latest] if latest is not None else []
+    return [*records, latest] if latest is not None and latest not in records else records

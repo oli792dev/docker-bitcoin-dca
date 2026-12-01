@@ -306,6 +306,10 @@ def _matches_search(payload, query, zone=UTC, source_currency="", rate=1.0):
         "cancelled": "canceled storniert abgebrochen",
         "unverified": "unverified unbestätigt ungeprüft",
     }.get(status, "")
+    terms = query.casefold().split()
+    if not any(re.search(r"[0-9€$/]", term) for term in terms):
+        text += " " + text.replace(".", ",")
+        return all(term in text for term in terms)
     symbol = {"EUR": "€", "USD": "$"}.get(currency, "")
     visible_numbers = set()
     fields = {"amount": 2}
@@ -334,10 +338,7 @@ def _matches_search(payload, query, zone=UTC, source_currency="", rate=1.0):
                     visible_numbers.update((value + "/btc", symbol + value + "/btc"))
     text += " " + " ".join(visible_numbers)
     text += " " + text.replace(".", ",")
-    return all(
-        term in visible_numbers if _DECIMAL_SEARCH.fullmatch(term) else term in text
-        for term in query.casefold().split()
-    )
+    return all(term in visible_numbers if _DECIMAL_SEARCH.fullmatch(term) else term in text for term in terms)
 
 
 @contextmanager

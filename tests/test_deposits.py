@@ -90,6 +90,30 @@ class DepositTests(unittest.TestCase):
         self.assertEqual(api.fiat_deposits.call_count,4)
         self.assertEqual(api.fiat_deposits.call_args.args[1],int(now.timestamp()*1000))
 
+    def test_history_cursor_advances_only_after_success_and_keeps_pending_window(self):
+        from datetime import timedelta
+
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        checked = start + timedelta(days=30)
+        settings = {"exchange": "KRAKEN", "quote": "EUR"}
+        state = {}
+        api = Mock()
+        api.fiat_deposits.return_value = []
+        sync_deposits(api, settings, state, start, Decimal(100))
+        sync_deposits(api, settings, state, checked, Decimal(100))
+        checkpoint = state["fiat_observation"]["historyStartAt"]
+        self.assertGreater(datetime.fromisoformat(checkpoint), start)
+
+        api.fiat_deposits.side_effect = requests.ConnectionError("offline")
+        with self.assertRaises(requests.ConnectionError):
+            sync_deposits(api, settings, state, checked + timedelta(days=1), Decimal(200))
+        self.assertEqual(state["fiat_observation"]["historyStartAt"], checkpoint)
+
+        api.fiat_deposits.side_effect = None
+        sync_deposits(api, settings, state, checked + timedelta(days=40), Decimal(200))
+        sync_deposits(api, settings, state, checked + timedelta(days=41), Decimal(200))
+        self.assertEqual(api.fiat_deposits.call_args.args[1], int(checked.timestamp() * 1000))
+
     def test_replayed_ledger_deposits_verify_funding_but_only_new_ids_are_written(self):
         now = datetime(2026, 11, 1, 9, tzinfo=timezone.utc)
         first_check = now + timedelta(minutes=5)

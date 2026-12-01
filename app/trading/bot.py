@@ -328,12 +328,9 @@ def maybe_withdraw_btc(api, state, settings, manual_request=None):
         reconcile_withdrawals(api, settings)
         last_withdrawal = state.get("last_withdrawal", {})
         last_record = get_activity_record(last_withdrawal.get("activityId", ""))
-        if (
-            last_record
-            and last_record.get("withdrawalStatus") in ("completed", "failed")
-            and not state.get("withdrawal_armed", True)
-        ):
-            completed_withdrawal = last_record["withdrawalStatus"] == "completed"
+        status = withdrawal_status(str(last_record.get("withdrawalStatus", ""))) if last_record else ""
+        if status in ("completed", "failed") and not state.get("withdrawal_armed", True):
+            completed_withdrawal = status == "completed"
             if not completed_withdrawal:
                 state["withdrawal_armed"] = True
                 save_state(STATE_PATH, state)
@@ -992,7 +989,7 @@ def manual_withdrawal_service(api, settings):
             raise ValueError("No BTC is available to withdraw.")
         last = state.get("last_withdrawal", {})
         last_record = get_activity_record(last.get("activityId", ""))
-        failed = last_record and last_record.get("withdrawalStatus") == "failed"
+        failed = last_record and withdrawal_status(str(last_record.get("withdrawalStatus", ""))) == "failed"
         if (
             not failed
             and not state.get("withdrawal_armed", True)

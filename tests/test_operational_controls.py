@@ -826,6 +826,13 @@ class ActivitySearchTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "conversion"):
                 activity.read_report(0, 2000000000000, search="3,53", search_fx="USD:inf")
 
+    def test_text_search_skips_numeric_formatting(self):
+        from app.data import activity
+
+        payload = json.dumps({"exchange": "KRAKEN", "row": {"type": "Buy", "amount": "3.535"}})
+        with patch.object(activity, "Decimal", side_effect=AssertionError("unexpected number formatting")):
+            self.assertTrue(activity._matches_search(payload, "kraken kauf"))
+
     def test_unknown_optional_amounts_do_not_break_text_search(self):
         from app.data.activity import _matches_search
         record={'exchange':'KRAKEN','row':{'type':'Buy','fee':None,'price':None,'amount':None}}

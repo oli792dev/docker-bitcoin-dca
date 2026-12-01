@@ -209,6 +209,24 @@ class AuditFixTests(unittest.TestCase):
                 self.assertEqual(sum(D(record['row']['amount']) for record in records), D('300'))
                 self.assertEqual(len([r for r in activity.read_activity_records() if r['exchange'] == exchange]), 2)
 
+    def test_legacy_canceled_withdrawal_releases_both_withdrawal_guards(self):
+        from test_manual_withdrawal import API
+
+        api = API("KRAKEN")
+        settings = {**self.settings, "kraken_withdraw_key": "wallet"}
+        for status in ("canceled", "cancelled"):
+            with self.subTest(status=status):
+                state = {"withdrawal_armed": False, "last_withdrawal": {
+                    "activityId": status, "amount": ".0044", "balanceBefore": ".0045",
+                }}
+                with patch.object(bot, "reconcile_withdrawals"), patch.object(
+                    bot, "get_activity_record", return_value={"withdrawalStatus": status},
+                ), patch.object(bot, "read_state", return_value=state):
+                    self.assertIn("token", bot.manual_withdrawal_service(api, settings)("preview", "fixture"))
+                    bot.maybe_withdraw_btc(api, state, settings)
+                    self.assertTrue(state["withdrawal_armed"])
+                    self.assertEqual(api.sent, [])
+
     def test_completed_withdrawal_rearms_even_if_new_bitcoin_already_exceeds_threshold(self):
         from test_manual_withdrawal import API
         api = API('KRAKEN')
