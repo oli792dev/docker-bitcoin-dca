@@ -93,7 +93,7 @@ const settle=async()=>{for(let i=0;i<8;i++)await new Promise(setImmediate)};
  const refreshRegressionRequests=requests.filter(url=>url.startsWith('/api/analytics?')).length-reportCountBeforeRefreshRegression;
  assert(html.includes('id="withdrawalDisabledHint"'),'Disabled withdrawal card needs a next step');
  assert.equal(get('withdrawalDisabledHint').hidden,true);
- assert.match(vm.runInContext('purchaseExplanationText({nextPurchaseStatus:"Waiting for deposit"})',context),/Current status: Waiting for deposit/);
+ assert.equal(vm.runInContext('purchaseExplanationText({nextPurchaseStatus:"Waiting for deposit"})',context),'A reliable purchase schedule is not available yet because the bot is waiting for the next deposit.');
  const explanation={quote:'EUR',timezone:'UTC',purchaseExplanation:{availableBalance:'600',price:'60000',plannedQuantity:'.0001',plannedCost:'6.02',possibleBuys:99,intervalSeconds:3600,lastPurchaseAt:null,nextDepositAt:'2026-11-09T14:00:00Z',dueAt:'2026-11-05T11:00:00Z',useRemainingBudget:true}};
  const firstPurchase=vm.runInContext('purchaseExplanationText('+JSON.stringify(explanation)+')',context);
  assert.match(firstPurchase,/No previous purchase is recorded/);
