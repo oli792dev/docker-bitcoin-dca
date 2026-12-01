@@ -62,7 +62,7 @@ function purchaseExplanationText(schedule){
  const date=value=>Number.isFinite(Date.parse(value))?dateLabel(Date.parse(value),schedule.timezone||'UTC'):null;
  const last=date(plan.lastPurchaseAt),deposit=date(plan.nextDepositAt),due=date(plan.dueAt);
  if(!deposit||!due||!knownNumber(plan.availableBalance)||!knownNumber(plan.price)||!knownNumber(plan.plannedQuantity)||!knownNumber(plan.plannedCost)||!(plan.possibleBuys>0)||!(plan.intervalSeconds>0)){
-  return sentence('A reliable purchase schedule is not available yet. Current status: {status}.',{status:t(schedule.nextPurchaseStatus||'Waiting for account check')});
+  return t('A reliable purchase schedule is not available yet because the bot is waiting for the next deposit.');
  }
  const text=[sentence('With {balance} available and a BTC price of {price}, the next purchase of {quantity} costs about {cost}, including trading fees.',{balance:money(plan.availableBalance,schedule.quote),price:money(plan.price,schedule.quote),quantity:btc(plan.plannedQuantity),cost:money(plan.plannedCost,schedule.quote)}),
  sentence('The remaining purchase budget covers {buys} purchases before the next expected deposit on {deposit}.',{buys:numberFormats.integer.format(plan.possibleBuys),deposit})];
