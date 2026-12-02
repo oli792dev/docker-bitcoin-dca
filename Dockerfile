@@ -8,6 +8,7 @@ RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/debian.s
     && dpkg-query -W -f='${source:Package}=${source:Version}\n' | sort -u > /app/sources/debian-packages.txt \
     && cd /app/sources/debian \
     && xargs apt-get source --download-only --only-source < ../debian-packages.txt \
+    && test "$(find . -name '*.dsc' | wc -l)" -eq "$(wc -l < ../debian-packages.txt)" \
     && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir requests==2.34.2 cryptography==50.0.2
 RUN python -c 'from cryptography.hazmat.backends.openssl.backend import backend; assert backend.openssl_version_text().split()[1] == "4.0.3"'
