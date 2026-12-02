@@ -196,8 +196,7 @@ body.header-actions-hidden .top-actions{opacity:0;transform:translateY(-8px);vis
 .dashboard-footnotes .note-subheading{font-weight:700;letter-spacing:.01em;color:#c2cde0;line-height:1.5;margin:0 0 10px;}
 .dashboard-footnotes{font-size:11px;}
 .dashboard-footnotes h2,.dashboard-footnotes li>strong,.dashboard-footnotes .note-subheading{font-size:13px;}
-.pagination #previousPage,.pagination #nextPage,.pagination #goToPage{padding:var(--space-sm) var(--space-md);font-size:12px;line-height:1.5;font-weight:700;border-radius:var(--corner-radius)
-;}
+.pagination #previousPage,.pagination #nextPage,.pagination #goToPage{padding:var(--space-sm) var(--space-md);font-size:12px;line-height:1.5;font-weight:700;}
 .pagination-navigation{display:flex;align-items:center;gap:var(--space-sm);}
 details.panel{border-radius:var(--corner-radius);}
 details.panel>.panel-heading,details.panel>.report-heading{border-radius:var(--corner-radius) var(--corner-radius) 0 0;}
@@ -329,8 +328,8 @@ __DESIGN_CSS__
 .redesigned .controls{grid-template-columns:1fr;}
 .redesigned .report-primary .value{font-size:1.3rem;}
 }
-.redesigned .period-shortcuts{display:flex;gap:2px;border:0;background:var(--panel);border-radius:var(--corner-radius);padding:3px;margin-left:auto;}
-.redesigned .period-shortcuts button{font-size:.76rem;min-height:var(--button-height);padding:var(--space-sm) var(--space-md);background:transparent;color:var(--muted);border:0;border-radius:var(--corner-radius);}
+.redesigned .period-shortcuts{display:flex;gap:2px;border:0;background:var(--panel);margin-left:auto;}
+.redesigned .period-shortcuts button{font-size:.76rem;min-height:var(--button-height);padding:var(--space-sm) var(--space-md);background:transparent;color:var(--muted);border:0;}
 .redesigned .period-shortcuts button[aria-pressed=true],.redesigned .period-shortcuts button[aria-pressed=true]:hover{background:var(--selection);color:var(--text);border:0;font-weight:600;}
 .redesigned .period-shortcuts button:not([aria-pressed=true]):is(:hover,:active){background:var(--tab-hover);color:var(--text);}
 @media (max-width:600px){
@@ -491,13 +490,11 @@ __DESIGN_CSS__
 .redesigned .pagination>.page-size{grid-column:1;order:0;margin:0;}
 .redesigned .pagination>.pagination-navigation{grid-column:2;order:0;justify-content:flex-end;}
 .redesigned .pagination>.page-jump{grid-column:1/-1;order:1;justify-content:flex-end;}
-.redesigned .pagination>.notice{grid-column:1/-1;order:2;overflow-wrap:anywhere;}
+.redesigned .pagination>.notice{grid-column:1/-1;order:-1;overflow-wrap:anywhere;}
 }
 @media (max-width:480px){
 .redesigned .pagination{grid-template-columns:minmax(0,1fr);}
-.redesigned .pagination>.page-size,.redesigned .pagination>.pagination-navigation,.redesigned .pagination>.page-jump{grid-column:1;justify-content:space-between;}
-.redesigned .pagination>.pagination-navigation{justify-content:flex-start;}
-.redesigned .pagination>.page-jump{justify-content:flex-start;}
+.redesigned .pagination>.page-size,.redesigned .pagination>.pagination-navigation{grid-column:1;justify-content:space-between;}
 .redesigned .pagination>.notice{text-align:start;}
 }
 
@@ -524,6 +521,15 @@ __DESIGN_CSS__
 .redesigned .purchase-explanation>summary::-webkit-details-marker{display:none;}
 .redesigned .purchase-explanation>summary::before{content:"";width:var(--icon-size);height:var(--icon-size);flex-shrink:0;background:currentColor;-webkit-mask:var(--icon-chevron) center/contain no-repeat;mask:var(--icon-chevron) center/contain no-repeat;}
 .redesigned .purchase-explanation[open]>summary::before{transform:rotate(90deg);}
+.redesigned .period-activities .activity-panel{
+ --activity-border:1px;
+ --activity-inset:var(--space-sm);
+ border-width:var(--activity-border);
+ padding:calc(var(--activity-inset) - var(--activity-border));
+}
+.redesigned .activity-panel :is(input,select,button.secondary){
+ border-radius:max(0px,calc(var(--corner-radius) - var(--activity-inset)));
+}
 .redesigned .activity-toolbar{display:flex;justify-content:flex-end;margin-bottom:var(--space-sm);}
 .activity-toolbar input{width:min(240px,100%);min-width:0;min-height:44px;font-size:.82rem;}
 .redesigned button.activity-date-link{display:inline;min-height:0;min-width:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:inherit;white-space:nowrap;}

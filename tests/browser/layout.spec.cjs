@@ -171,6 +171,67 @@ test('dashboard controls, analysis spacing and modal scroll restoration', async 
 
 });
 
+test('nested dashboard and settings controls have concentric corners', async ({page}) => {
+  for (const [url, group] of [['/settings', '#settingsTabs'], ['/', '.period-shortcuts']]) {
+    await page.goto(url);
+    const bar = page.locator(group);
+    await expect(bar.locator('button').first()).toBeVisible();
+    const geometry = await bar.evaluate(element => {
+      const first = element.firstElementChild, last = element.lastElementChild;
+      const outer = element.getBoundingClientRect();
+      const left = first.getBoundingClientRect(), right = last.getBoundingClientRect();
+      const outerRadius = parseFloat(getComputedStyle(element).borderTopLeftRadius);
+      const fits = element.scrollWidth <= element.clientWidth;
+      return {
+        top: left.top - outer.top,
+        left: left.left - outer.left,
+        radiusDifference: outerRadius - parseFloat(getComputedStyle(first).borderTopLeftRadius),
+        farRadiusDifference: outerRadius - parseFloat(getComputedStyle(last).borderBottomRightRadius),
+        trailingInsets: fits ? [outer.right - right.right, outer.bottom - right.bottom] : [],
+      };
+    });
+    expect(geometry.top).toBeGreaterThan(0);
+    expect(geometry.left).toBeCloseTo(geometry.top, 1);
+    expect(geometry.radiusDifference).toBeCloseTo(geometry.top, 1);
+    expect(geometry.farRadiusDifference).toBeCloseTo(geometry.top, 1);
+    for (const inset of geometry.trailingInsets) expect(inset).toBeCloseTo(geometry.top, 1);
+  }
+  await page.locator('.period-activities > summary').click();
+  const search = page.locator('#activitySearch');
+  await expect(search).toBeVisible();
+  const filter = await search.evaluate(input => {
+    const panel = input.closest('.activity-panel');
+    const outer = panel.getBoundingClientRect(), inner = input.getBoundingClientRect();
+    return {
+      top: inner.top - outer.top,
+      right: outer.right - inner.right,
+      radiusDifference: parseFloat(getComputedStyle(panel).borderTopRightRadius)
+        - parseFloat(getComputedStyle(input).borderTopRightRadius),
+    };
+  });
+  expect(filter.top).toBeGreaterThan(0);
+  expect(filter.right).toBeCloseTo(filter.top, 1);
+  expect(filter.radiusDifference).toBeCloseTo(filter.top, 1);
+  const pagination = await page.locator('.pagination').evaluate(element => {
+    const panel = element.closest('.activity-panel').getBoundingClientRect();
+    const [previous, next, go] = ['#previousPage', '#nextPage', '#goToPage'].map(id => element.querySelector(id));
+    const goBox = go.getBoundingClientRect();
+    return {
+      radii: [previous, next, go].map(button => parseFloat(getComputedStyle(button).borderBottomRightRadius)),
+      bottom: panel.bottom - goBox.bottom,
+      right: panel.right - goBox.right,
+      narrowInsets: matchMedia('(max-width:480px)').matches
+        ? [previous.getBoundingClientRect().left - panel.left, panel.right - next.getBoundingClientRect().right]
+        : [],
+    };
+  });
+  const buttonRadius = await search.evaluate(input => parseFloat(getComputedStyle(input).borderBottomRightRadius));
+  expect(pagination.radii).toEqual([buttonRadius, buttonRadius, buttonRadius]);
+  for (const inset of [pagination.bottom, pagination.right, ...pagination.narrowInsets]) {
+    expect(inset).toBeCloseTo(filter.top, 1);
+  }
+});
+
 test('settings tabs stay visible and fields scroll within the content', async ({page,isMobile}) => {
   await page.goto('/settings');
   await expect(page.locator('#settingsForm')).toBeVisible();
