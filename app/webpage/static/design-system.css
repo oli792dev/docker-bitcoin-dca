@@ -65,8 +65,6 @@ th,td{border-color:var(--line);}
 .withdraw-action .feedback-close{margin-top:0;}
 /* Keyboard-accessible section tabs retain unsaved inputs in their panels. */
 .settings-page #settingsForm>.panel{margin:0;}
-:is(.settings-page .settings-tabs,.redesigned .period-shortcuts){--segment-inset:3px;padding:var(--segment-inset);border-radius:var(--corner-radius);}
-:is(.settings-page .settings-tabs,.redesigned .period-shortcuts)>button{border-radius:max(0px,calc(var(--corner-radius) - var(--segment-inset)));}
 .settings-tabs{display:flex;gap:var(--space-xs);align-items:center;flex-wrap:nowrap;background:var(--panel);border:1px solid var(--line);border-radius:var(--corner-radius);padding:var(--space-xs);}
 .settings-tabs button{flex:1 0 auto;white-space:nowrap;font-size:.82rem;font-weight:500;background:transparent;color:var(--muted);border:1px solid transparent;min-height:var(--button-height);padding:8px var(--space-lg);border-radius:var(--corner-radius);}
 .settings-tabs button[aria-selected="true"]{background:var(--panel);color:var(--text);border-color:var(--line);font-weight:600;}
@@ -178,12 +176,12 @@ input:not([type=checkbox]):not([type=hidden]),select{height:auto;min-height:44px
 input:not([type=checkbox]):not([type=hidden]),select,.controls input,.controls select{font-size:max(16px,1rem);}
 }
 /* Only Settings content scrolls, including short windows and mobile keyboards. */
-.settings-dialog[open]{--settings-inset:var(--space-md);--settings-border:1px;border-width:var(--settings-border);border-radius:calc(var(--corner-radius) + var(--settings-inset));display:flex;flex-direction:column;height:min(88dvh,900px);max-height:calc(100dvh - 32px);}
-.settings-dialog-header{flex:0 0 auto;padding:calc(var(--settings-inset) - var(--settings-border));}
+.settings-dialog[open]{display:flex;flex-direction:column;height:min(88dvh,900px);max-height:calc(100dvh - 32px);}
+.settings-dialog-header{flex:0 0 auto;}
 .settings-dialog iframe{flex:1 1 auto;height:auto;min-height:0;}
 @media (max-width:600px){
 .settings-dialog[open]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;}
-.settings-dialog-header{padding:max(var(--settings-inset),env(safe-area-inset-top)) max(var(--settings-inset),env(safe-area-inset-right)) var(--settings-inset) max(var(--settings-inset),env(safe-area-inset-left));}
+.settings-dialog-header{padding:max(var(--space-md),env(safe-area-inset-top)) max(var(--space-lg),env(safe-area-inset-right)) var(--space-md) max(var(--space-lg),env(safe-area-inset-left));}
 }
 /* Keep confirmation actions visible while reviewing long changes or a long target. */
 .confirmation-actions,.settings-page dialog>.actions{position:sticky;bottom:0;z-index:1;background:var(--bg);padding-top:var(--space-md);border-top:1px solid var(--line);}
