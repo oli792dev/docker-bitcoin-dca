@@ -195,26 +195,31 @@ def parqet_interval_records(start, end):
         if ending is None:
             return []
         latest, exchange, identity = ending
-        account_filter = ""
-        account_args = ()
-        if identity:
-            account_filter = " AND json_extract(payload,'$.accountIdentity')=?"
-            account_args = (identity,)
+        identity = identity or ""
+        account = "coalesce(json_extract(payload,'$.accountIdentity'),'')"
         previous = db.execute(
             "SELECT max(timestamp) FROM activity WHERE "
             + completed
-            + " AND exchange=? AND timestamp<?"
-            + account_filter,
-            (exchange, latest, *account_args),
+            + f" AND exchange=? AND timestamp<? AND {account}=?",
+            (exchange, latest, identity),
         ).fetchone()[0]
         lower = previous if previous is not None else -1
+        # A legacy row could belong to any account on the same exchange.
+        ambiguous = f"{account}=''" if identity else f"{account}!=''"
+        if db.execute(
+            "SELECT 1 FROM activity WHERE asset='BTC' AND exchange=? AND timestamp>? AND timestamp<=?"
+            " AND simulated=0 AND ((kind='Buy' AND coalesce(json_extract(payload,'$.purchaseStatus'),'confirmed')='confirmed')"
+            " OR (kind='TransferOut' AND status='completed'))"
+            f" AND {ambiguous} LIMIT 1",
+            (exchange, lower, latest),
+        ).fetchone():
+            raise ValueError("Parqet export is blocked because some Activity records need an account assignment.")
         return [
             json.loads(r[0])
             for r in db.execute(
                 "SELECT payload FROM activity WHERE asset='BTC' AND exchange=? AND timestamp>? AND timestamp<=?"
-                + account_filter
-                + " ORDER BY timestamp,id",
-                (exchange, lower, latest, *account_args),
+                + f" AND {account}=? ORDER BY timestamp,id",
+                (exchange, lower, latest, identity),
             )
         ]
 
@@ -548,7 +553,10 @@ def activity_records_by_id(activity_ids: list[str]):
 
 def latest_real_buy(exchange=None, account_identity=None):
     with _db() as db:
-        where = "asset='BTC' AND kind='Buy' AND simulated=0"
+        where = (
+            "asset='BTC' AND kind='Buy' AND simulated=0"
+            " AND coalesce(json_extract(payload,'$.purchaseStatus'),'confirmed')='confirmed'"
+        )
         args = []
         if exchange:
             where += " AND exchange=?"

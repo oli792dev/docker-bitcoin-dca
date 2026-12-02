@@ -137,6 +137,7 @@ def parqet_aggregate_rows(records, exchange):
         for record in records
         if not record.get("simulated")
         and record.get("row", {}).get("type") == "Buy"
+        and record.get("purchaseStatus") in (None, "confirmed")
         and Decimal(str(record["row"].get("shares", "0"))) > 0
         and _parse_datetime(record["row"]) <= timestamp
         and (previous is None or _parse_datetime(record["row"]) > previous)

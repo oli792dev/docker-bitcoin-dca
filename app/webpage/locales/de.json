@@ -111,6 +111,7 @@
   "Enable live trading": "Echten Handel aktivieren",
   "Manual withdrawals": "Manuelle Auszahlungen",
   "Show the withdrawal button and require confirmation.": "Auszahlungsbutton anzeigen; Bestätigung erforderlich.",
+  "Parqet export is blocked because some Activity records need an account assignment.": "Der Parqet-Export ist gesperrt, weil einige Aktivitäten einem Konto zugeordnet werden müssen.",
   "Parqet CSV export": "Parqet-CSV-Export",
   "Show and allow exports of confirmed withdrawal cycles.": "Export abgeschlossener Auszahlungszyklen anzeigen und erlauben.",
   "Appearance": "Darstellung",

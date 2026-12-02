@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-from app.data import activity
+from app.data import activity, reporting
 from app.trading import bot
 
 
@@ -62,3 +62,29 @@ class AccountHistoryTests(unittest.TestCase):
         activity.append_activity_records([*rows, ending])
         records = activity.parqet_interval_records(0, 2**62)
         self.assertEqual({r.get('accountIdentity') for r in records}, {'second-key'})
+
+    def test_legacy_export_blocks_when_a_tagged_account_overlaps_the_cycle(self):
+        for ending_identity in (None, "known-account"):
+            with self.subTest(ending_identity=ending_identity):
+                legacy = buy("legacy", "2026-10-01T12:00:00Z")
+                tagged = buy("tagged", "2026-10-02T12:00:00Z", "known-account")
+                ending = buy("ending", "2026-10-03T12:00:00Z", ending_identity)
+                ending["row"]["type"] = "TransferOut"
+                ending["withdrawalStatus"] = "completed"
+                activity.append_activity_records([legacy, tagged, ending])
+                activity.update_activity_record(ending)
+                with self.assertRaisesRegex(ValueError, "account assignment"):
+                    activity.parqet_interval_records(0, 2**62)
+
+    def test_unverified_purchase_is_excluded_from_export_and_startup_anchor(self):
+        verified = buy("verified", "2026-10-01T12:00:00Z", "known-account")
+        unverified = buy("unverified", "2026-10-02T12:00:00Z", "known-account")
+        unverified["purchaseStatus"] = "unverified"
+        ending = buy("ending", "2026-10-03T12:00:00Z", "known-account")
+        ending["row"]["type"] = "TransferOut"
+        ending["withdrawalStatus"] = "completed"
+        activity.append_activity_records([verified, unverified, ending])
+
+        exported = reporting.parqet_aggregate_rows([verified, unverified, ending], "KRAKEN")
+        self.assertEqual(exported[0]["amount"], "80.2")
+        self.assertEqual(bot.latest_recorded_buy_time("KRAKEN", "known-account").day, 1)
