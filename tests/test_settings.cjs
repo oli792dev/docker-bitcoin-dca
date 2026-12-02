@@ -84,7 +84,7 @@ assert.equal(setupRequests.length,0,'Step two reviews settings without editing a
 console.log('First-run step two passed without credential fields');
 
 // The dashboard owns a native modal and accepts messages only from its settings frame.
-const dashboard=execFileSync('python3',['-c',`import sys;sys.path.insert(0,'.');from app.webpage.scroll_ui import SCROLL_CSS,SCROLL_SCRIPT;from app.webpage.design_system import DESIGN_CSS;from app.webpage.templates import dashboard_page;print(dashboard_page())`],{cwd:root,encoding:'utf8'});
+const dashboard=execFileSync('python3',['-c',`import sys;sys.path.insert(0,'.');from app.webpage.templates import dashboard_page;print(dashboard_page())`],{cwd:root,encoding:'utf8'});
 const modalScript=dashboard.match(/<script data-ui-settings>([\s\S]*?)<\/script>/)[1];
 const modalElements=Object.fromEntries(['settingsDialog','settingsFrame','openSettings','closeSettings'].map(id=>[id,new Element()]));
 const logoutButton=new Element(),withdrawalsLink=new Element();

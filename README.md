@@ -70,3 +70,11 @@ Never use `docker compose down -v`: it deletes the data volume.
 Bitcoin spot purchases only. Prices, fees and timing may differ from estimates; small fiat remnants can remain. API outages can delay operation. Forecasts are estimates, and activity is not a complete exchange statement.
 
 Provided “as is”, without warranty or investment, tax or legal advice. You are responsible for settings, credentials, transactions, backups and exports. To the extent permitted by law, the maintainer accepts no liability for losses or service failures.
+
+## License
+
+The Bitcoin DCA Bot is licensed under the [MIT License](LICENSE). Third-party software, including components distributed in the Docker image, is subject to its own licenses.
+
+The image includes the matching Debian source packages and the source archive for certifi under `/app/sources/`. Debian copyright and license notices are under `/usr/share/doc/` and `/usr/share/common-licenses/`. Python and its installed packages retain their upstream license and notice files.
+
+The cryptography wheel contains a separate OpenSSL build. Its [upstream license](licenses/openssl-4.0.3.txt) is included in the image under `/app/licenses/`.

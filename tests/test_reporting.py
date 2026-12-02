@@ -8,7 +8,7 @@ from app.trading import bot
 import unittest
 from datetime import datetime, timezone
 from decimal import Decimal as D
-from app.webpage.web_ui import withdrawal_forecast
+from app.trading.forecast import withdrawal_forecast
 from decimal import Decimal
 from app.data.analytics import report
 from app.webpage import web_ui

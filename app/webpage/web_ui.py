@@ -33,22 +33,20 @@ from app.exchanges import market_prices
 from app.exchanges.exchange_errors import UncertainWithdrawalError
 from app.trading.controls import PAUSE_UNAVAILABLE, pause_status
 from app.trading.forecast import forecast_details, withdrawal_projection
-from app.trading.forecast import withdrawal_forecast as withdrawal_forecast
 from app.webpage.design_system import DESIGN_CSS, apply_appearance
 from app.webpage.favicon_assets import APPLE_TOUCH_ICON_PNG, FAVICON_ICO, FAVICON_MASK_SVG, FAVICON_PNG, FAVICON_SVG
 from app.webpage.i18n import localize_page, translate
 from app.webpage.reports import ReportService
 from app.webpage.reports import period as _period
-from app.webpage.scroll_ui import SCROLL_CSS, SCROLL_SCRIPT
 from app.webpage.status import dashboard_status, exchange_check_status
-from app.webpage.templates import load_page
+from app.webpage.templates import dashboard_page, load_page
 from app.webpage.tls import TLSHandshakeError
 from app.webpage.web_app import WEB_APP_MANIFEST
 
 LOG = logging.getLogger("bitcoin-dca.web")
 
 
-HTML = load_page("dashboard")
+HTML = dashboard_page()
 
 
 LOGIN_HTML = load_page("login")
@@ -60,11 +58,6 @@ _RESTORE_UPLOADS = BoundedSemaphore(1)
 _SESSIONS = {}
 
 
-HTML = (
-    HTML.replace("__SCROLL_CSS__", SCROLL_CSS)
-    .replace("__SCROLL_SCRIPT__", SCROLL_SCRIPT)
-    .replace("__DESIGN_CSS__", DESIGN_CSS)
-)
 LOGIN_HTML = LOGIN_HTML.replace("__DESIGN_CSS__", DESIGN_CSS)
 
 
