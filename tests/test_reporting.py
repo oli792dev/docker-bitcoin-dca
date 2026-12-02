@@ -8,7 +8,7 @@ from app.trading import bot
 import unittest
 from datetime import datetime, timezone
 from decimal import Decimal as D
-from app.trading.forecast import withdrawal_forecast
+from app.trading.forecast import withdrawal_projection
 from decimal import Decimal
 from app.data.analytics import report
 from app.webpage import web_ui
@@ -60,20 +60,20 @@ class MonthlyForecastTests(unittest.TestCase):
             "withdrawalForecastPlan":{"orderAmount":".001","plannedCost":"101","budget":"202","intervalSeconds":86400,
             "nextDepositAt":"2026-11-01T00:00:00+00:00"}}
     def test_monthly_funding_extends_past_current_budget(self):
-        target,reason=withdrawal_forecast(self.settings,self.snapshot,"202",self.now)
+        target,reason,_=withdrawal_projection(self.settings,self.snapshot,"202",self.now)
         self.assertEqual(datetime.fromisoformat(target),datetime(2026,11,16,tzinfo=timezone.utc))
         self.assertIn("deposit",reason)
         self.settings["deposit_time"]="09:30"
         self.snapshot["withdrawalForecastPlan"]["nextDepositAt"]="2026-11-01T09:30:00+00:00"
-        target,_=withdrawal_forecast(self.settings,self.snapshot,"202",self.now)
+        target,_,_=withdrawal_projection(self.settings,self.snapshot,"202",self.now)
         self.assertEqual(datetime.fromisoformat(target),datetime(2026,11,16,9,30,tzinfo=timezone.utc))
     def test_account_check_values_recalculate_forecast(self):
-        original,_=withdrawal_forecast(self.settings,self.snapshot,'202',self.now)
+        original,_,_=withdrawal_projection(self.settings,self.snapshot,'202',self.now)
         self.snapshot['btcBalance']='.003'
-        updated,_=withdrawal_forecast(self.settings,self.snapshot,'202',self.now)
+        updated,_,_=withdrawal_projection(self.settings,self.snapshot,'202',self.now)
         self.assertLess(datetime.fromisoformat(updated),datetime.fromisoformat(original))
         self.snapshot['price']='200000'
-        repriced,_=withdrawal_forecast(self.settings,self.snapshot,'202',self.now)
+        repriced,_,_=withdrawal_projection(self.settings,self.snapshot,'202',self.now)
         self.assertEqual(repriced,self.now.isoformat())
 
     def test_waiting_for_deposit_forecasts_without_a_scheduled_purchase(self):
@@ -81,12 +81,12 @@ class MonthlyForecastTests(unittest.TestCase):
         self.snapshot['withdrawalForecastPlan']['budget']='0'
         self.snapshot['nextPurchaseStatus']='Waiting for deposit'
         self.settings['withdraw_threshold']=D(300)
-        target,reason=withdrawal_forecast(self.settings,self.snapshot,'202',self.now)
+        target,reason,_=withdrawal_projection(self.settings,self.snapshot,'202',self.now)
         self.assertEqual(datetime.fromisoformat(target),datetime(2026,11,16,tzinfo=timezone.utc))
         self.assertNotIn('purchase schedule',reason)
         self.assertIsNone(self.snapshot['nextPurchaseAt'])
         self.snapshot['withdrawalForecastPlan']['nextDepositAt']='2026-10-01T09:30:00+00:00'
-        target,reason=withdrawal_forecast(self.settings,self.snapshot,'202',self.now)
+        target,reason,_=withdrawal_projection(self.settings,self.snapshot,'202',self.now)
         self.assertGreater(datetime.fromisoformat(target),self.now)
         self.assertIn('assumes overdue deposit arrives now',reason)
 
@@ -95,12 +95,12 @@ class MonthlyForecastTests(unittest.TestCase):
         import copy
         snapshot=copy.deepcopy(self.snapshot)
         settings={**self.settings,'quote':'EUR','expected_monthly_deposit':'202'}
-        details=forecast_details(settings,self.snapshot)
+        details=forecast_details(settings,self.snapshot,projected_purchases=4)
         self.assertEqual(D(details['remainingBtc']),D('.004'))
         self.assertEqual(details['remainingPurchases'],4)
         self.assertEqual(details['monthlyDeposit'],'202')
         self.assertEqual(self.snapshot,snapshot)
-        self.assertIsNone(forecast_details(settings,{}))
+        self.assertIsNone(forecast_details(settings,{},projected_purchases=None))
 
     def test_schedule_projects_withdrawal_date_and_details_together(self):
         from app.trading import forecast
@@ -149,18 +149,18 @@ class MonthlyForecastTests(unittest.TestCase):
                 self.assertEqual(project.call_count, projection_calls)
 
     def test_no_assumed_funding_means_no_date_beyond_budget(self):
-        self.assertIsNone(withdrawal_forecast(self.settings,self.snapshot,"0",self.now)[0])
+        self.assertIsNone(withdrawal_projection(self.settings,self.snapshot,"0",self.now)[0])
     def test_existing_balance_and_funded_purchases(self):
         self.settings["withdraw_threshold"]=D(300)
-        target,_=withdrawal_forecast(self.settings,self.snapshot,"0",self.now)
+        target,_,_=withdrawal_projection(self.settings,self.snapshot,"0",self.now)
         self.assertEqual(datetime.fromisoformat(target),datetime(2026,10,31,tzinfo=timezone.utc))
         self.settings["withdraw_threshold"]=D(100)
-        self.assertEqual(withdrawal_forecast(self.settings,self.snapshot,"0",self.now)[0],self.now.isoformat())
+        self.assertEqual(withdrawal_projection(self.settings,self.snapshot,"0",self.now)[0],self.now.isoformat())
     def test_disabled_and_invalid_inputs(self):
         for amount in ["-1","NaN","Infinity","invalid"]:
-            self.assertIsNone(withdrawal_forecast(self.settings,self.snapshot,amount,self.now)[0])
+            self.assertIsNone(withdrawal_projection(self.settings,self.snapshot,amount,self.now)[0])
         self.settings["withdrawals_enabled"]=False
-        self.assertEqual(withdrawal_forecast(self.settings,self.snapshot,"202",self.now)[1],"Automatic withdrawals disabled")
+        self.assertEqual(withdrawal_projection(self.settings,self.snapshot,"202",self.now)[1],"Automatic withdrawals disabled")
 
 
 class PurchaseAmountSnapshotTests(unittest.TestCase):

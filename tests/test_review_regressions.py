@@ -114,7 +114,8 @@ class ReviewTests(unittest.TestCase):
     def test_mixed_currency_totals_are_separate(self):
         a=self.record('eur');b=self.record('usd',currency='USD')
         activity.append_activity_records([a,b])
-        result=analytics.report(self.settings,activity.activity_totals(),{},[a,b])
+        records, _, _, totals, _ = activity.read_report(0, 2**63 - 1)
+        result=analytics.report(self.settings,totals,{},records)
         self.assertIsNone(result['summary']['buyVolume'])
         self.assertEqual(result['summaryByCurrency']['EUR']['buyVolume'],'359')
         self.assertEqual(result['summaryByCurrency']['USD']['buyVolume'],'359')

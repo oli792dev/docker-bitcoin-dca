@@ -151,17 +151,6 @@ def _forecast_inputs(
     )
 
 
-def withdrawal_forecast(
-    settings: Mapping[str, Any],
-    snapshot: Mapping[str, Any],
-    monthly_deposit: str | Decimal,
-    now: datetime,
-) -> tuple[str | None, str]:
-    """Estimate threshold arrival using validated account and order inputs."""
-    target, description, _ = withdrawal_projection(settings, snapshot, monthly_deposit, now)
-    return target, description
-
-
 def withdrawal_projection(
     settings: Mapping[str, Any],
     snapshot: Mapping[str, Any],
@@ -238,9 +227,8 @@ def _project_forecast(settings: Mapping[str, Any], inputs: ForecastInputs) -> tu
 def forecast_details(
     settings: Mapping[str, Any],
     snapshot: Mapping[str, Any],
-    now: datetime | None = None,
     *,
-    projected_purchases: int | None = None,
+    projected_purchases: int | None,
 ) -> dict[str, Any] | None:
     """Reporting-only explanation; never creates or advances a purchase schedule."""
     try:
@@ -256,16 +244,9 @@ def forecast_details(
         if not all(x.is_finite() for x in (price, balance, threshold, quantity)) or price <= 0 or quantity <= 0:
             return None
         remaining = max(Decimal(0), threshold / price - balance)
-        purchases = 0
-        if remaining:
-            if projected_purchases is None:
-                inputs = _forecast_inputs(
-                    settings, snapshot, settings.get("expected_monthly_deposit") or "0", now or datetime.now(UTC)
-                )
-                _, _, projected_purchases = _project_forecast(settings, inputs)
-            if projected_purchases is None:
-                return None
-            purchases = projected_purchases
+        purchases = projected_purchases if remaining else 0
+        if purchases is None:
+            return None
         return {
             "remainingBtc": str(remaining),
             "remainingPurchases": purchases,

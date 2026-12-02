@@ -232,9 +232,7 @@ class Handler(BaseHTTPRequestHandler):
                 ),
                 "lastAccountCheckAt": checked_at,
                 "staleAfterSeconds": max(120, self.settings.get("check_interval_seconds", 300) * 2),
-                "forecastDetails": forecast_details(
-                    self.settings, snapshot, forecast_now, projected_purchases=projected_purchases
-                )
+                "forecastDetails": forecast_details(self.settings, snapshot, projected_purchases=projected_purchases)
                 if forecast_at and balance_matches
                 else None,
                 "exchangeCheckPending": exchange_check_pending,

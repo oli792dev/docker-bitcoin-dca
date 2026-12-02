@@ -243,11 +243,6 @@ def _totals(db, start, end):
     ]
 
 
-def activity_totals(start=0, end=2**63 - 1):
-    with _db() as db:
-        return _totals(db, start, end)
-
-
 def _balance(db):
     rows = db.execute(
         "SELECT kind,decimal_sum(CASE kind WHEN 'Buy' THEN shares ELSE gross END) "
