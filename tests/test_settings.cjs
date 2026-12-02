@@ -68,6 +68,12 @@ async function event(id,name='click'){if(id==='confirm'&&!elements.passwordConfi
  vm.runInContext("pending={settings:{live:true}};initial.settings.live=false;renderReview()",context);elements.sensitivePassword.value='';const beforePassword=requests.length;await elements.confirm.listeners.click();assert.equal(requests.length,beforePassword,'Sensitive settings cannot be submitted without a password');assert.match(elements.passwordConfirmationError.textContent,/current login password/);elements.sensitivePassword.value='private-confirmation-password';await elements.confirm.listeners.click();assert.equal(requests.at(-1).body.current_password,'private-confirmation-password');assert.equal(elements.sensitivePassword.value,'');
  elements.password.value='new-long-password';elements.passwordConfirm.value='new-long-password';elements.current_password.value='current-long-password';reject=false;await event('settingsForm','submit');await event('confirm');assert.equal(requests.at(-1).body.password,'new-long-password');assert(!('exchange' in requests.at(-1).body.settings));
  reject=true;rejectField='deposit_time';const unchangedDeposit=elements.deposit_time.value;await event('settingsForm','submit');await event('confirm');assert.equal(elements.deposit_time['aria-invalid'],'true');assert.equal(elements.botConfiguration.hidden,false);assert.equal(elements.deposit_time.value,unchangedDeposit);assert.equal(elements.deposit_time.focused,true);elements.deposit_time.listeners.input();assert.equal(elements.deposit_time['aria-invalid'],'false');reject=false;rejectField=null;
+ vm.runInContext("initial.settings.exchange='KRAKEN';pending={settings:{kraken_api_key:'rotated-key'},current_password:'verified-password'};renderReview()",context);
+ assert.equal(elements.rotationConfirmation.hidden,false);
+ assert.equal(elements.sameExchangeAccount.checked,false);
+ elements.sameExchangeAccount.checked=true;
+ await event('confirm');
+ assert.equal(requests.at(-1).body.same_exchange_account,true);
  console.log('Settings UI passed: credentials, exchange fields, read-only test, review/cancel/save and validation');
 })().catch(error=>{console.error(error);process.exitCode=1});
 

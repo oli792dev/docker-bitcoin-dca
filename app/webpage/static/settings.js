@@ -145,6 +145,9 @@ function renderReview(){
  $('passwordConfirmation').hidden=!needsPassword()||Boolean(pending.current_password);
  $('sensitivePassword').value='';$('passwordConfirmationError').textContent=t('');
  const before=initial.settings,after={...before,...pending.settings},rows=[];
+ const apiKey=after.exchange==='KRAKEN'?'kraken_api_key':'bitvavo_api_key';
+ $('rotationConfirmation').hidden=!(initial.complete&&before.exchange===after.exchange&&before.quote===after.quote&&before.live===after.live&&String(pending.settings[apiKey]??'').trim());
+ $('sameExchangeAccount').checked=false;
  const number=value=>Number.isFinite(Number(value))?(locale==='de-DE'?Number(value).toLocaleString(locale,{maximumFractionDigits:20}):String(Number(value))):String(value??'');
  const enabled=value=>value?'Enabled':'Disabled';
  function add(name,oldValue,newValue,changed=oldValue!==newValue){const display=value=>['Dashboard username','Withdrawal target'].includes(name)?String(value||t('Not configured')):t(String(value||'Not configured'));rows.push({name,before:display(oldValue),after:display(newValue),changed:!initial.complete||changed})}
@@ -205,6 +208,7 @@ $('confirm').addEventListener('click',async()=>{
   if(!$('sensitivePassword').value){$('passwordConfirmationError').textContent=t('Enter your current login password to confirm these changes.');return}
   pending.current_password=$('sensitivePassword').value;
  }
+ if(!$('rotationConfirmation').hidden&&$('sameExchangeAccount').checked)pending.same_exchange_account=true;
  confirm.disabled=cancel.disabled=true;
  if(initial.embedded)window.parent.postMessage({type:'dca-settings-busy',active:true},location.origin);
  try{

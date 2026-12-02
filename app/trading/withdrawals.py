@@ -104,25 +104,24 @@ def reconcile_withdrawals(api, settings, force=False, submitted_only=False):
         checked += 1
         candidates = api.btc_withdrawals(window_start, window_end)
         identifier = record.get("withdrawalId") or record["id"].removeprefix("withdrawal:")
-        matches = []
-        for candidate in candidates:
-            identity = candidate.get("id") or candidate.get("refid")
-            if identity and str(identity) == str(identifier):
-                matches.append(candidate)
-                continue
-            if record.get("txId") and candidate.get("txId") == record["txId"]:
-                matches.append(candidate)
-                continue
-            if settings["exchange"] != "BITVAVO" or not record.get("withdrawalAddress"):
-                continue
-            fee = Decimal(str(candidate.get("fee", "0")))
-            gross = Decimal(str(candidate.get("amount", "0"))) + fee
-            if (
-                candidate.get("address") == record["withdrawalAddress"]
-                and window_start <= int(candidate.get("timestamp", 0)) <= window_end
-                and gross == Decimal(str(record.get("grossWithdrawalAmountBtc", "-1")))
-            ):
-                matches.append(candidate)
+        matches = [
+            candidate
+            for candidate in candidates
+            if (identity := candidate.get("id") or candidate.get("refid")) and str(identity) == str(identifier)
+        ]
+        if not matches and record.get("txId"):
+            matches = [candidate for candidate in candidates if candidate.get("txId") == record["txId"]]
+        if not matches and settings["exchange"] == "BITVAVO" and record.get("withdrawalAddress"):
+            for candidate in candidates:
+                if (
+                    candidate.get("address") != record["withdrawalAddress"]
+                    or not window_start <= int(candidate.get("timestamp", 0)) <= window_end
+                ):
+                    continue
+                fee = Decimal(str(candidate.get("fee", "0")))
+                gross = Decimal(str(candidate.get("amount", "0"))) + fee
+                if gross == Decimal(str(record.get("grossWithdrawalAmountBtc", "-1"))):
+                    matches.append(candidate)
         if len(matches) != 1:
             overdue = time.time() - stamp / 1000 >= 3600
             level = logging.ERROR if overdue else logging.WARNING

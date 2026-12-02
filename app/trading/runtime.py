@@ -207,6 +207,11 @@ class Runtime:
 
         identity = [self.settings["exchange"], self.settings["quote"], account_identity(self.settings)]
         state = json.loads(self.state_path.read_text()) if self.state_path.exists() else {}
+        rotation = state.pop("account_key_rotation", None)
+        if rotation == identity and state.get("configuration_live") == self.settings["live"]:
+            state["configuration_account"] = identity
+            write_json_atomic(self.state_path, state)
+            return
         if (
             state.get("configuration_account", identity) != identity
             or state.get("configuration_live", self.settings["live"]) != self.settings["live"]
@@ -218,7 +223,11 @@ class Runtime:
             # Keep historical activity untouched; old account scheduling must not carry over.
             write_json_atomic(self.state_path.with_name("previous-account-state.json"), state)
             state = {}
-        if state.get("configuration_account") != identity or state.get("configuration_live") != self.settings["live"]:
+        if (
+            rotation is not None
+            or state.get("configuration_account") != identity
+            or state.get("configuration_live") != self.settings["live"]
+        ):
             state["configuration_account"] = identity
             state["configuration_live"] = self.settings["live"]
             write_json_atomic(self.state_path, state)
@@ -297,6 +306,7 @@ class Runtime:
                 "password",
                 "current_password",
                 "pause",
+                "same_exchange_account",
             }:
                 raise ValueError("Invalid settings request.")
             previous = self.store.snapshot()
@@ -351,6 +361,18 @@ class Runtime:
                     account = {**account, "username": username.strip()}
             identity_changed = any(values[key] != previous["settings"][key] for key in IDENTITY_FIELDS)
             financial_mode_changed = values["live"] != previous["settings"]["live"]
+            same_account = payload.get("same_exchange_account", False)
+            if (
+                type(same_account) is not bool
+                or same_account
+                and (
+                    not previous["complete"]
+                    or financial_mode_changed
+                    or any(values[key] != previous["settings"][key] for key in ("exchange", "quote"))
+                )
+            ):
+                raise ValueError("Confirm key rotation only for the same exchange, purchase currency and trading mode.")
+            account_key_rotated = same_account and account_identity(values) != account_identity(previous["settings"])
             if (identity_changed or financial_mode_changed) and (
                 self.unresolved() or self.worker.queue.unfinished_tasks
             ):
@@ -392,6 +414,21 @@ class Runtime:
                 # Clearing pause comes only after the new configuration is durable.
                 if pause_requested is True:
                     self.controls.set(True)
+                if account_key_rotated:
+                    from app.data.storage import write_json_atomic
+                    from app.trading.bot import latest_recorded_buy_time
+
+                    self._synchronize_state()
+                    state = json.loads(self.state_path.read_text())
+                    if previous["settings"]["live"] and not state.get("last_order_at"):
+                        last_buy = latest_recorded_buy_time(
+                            values["exchange"], account_identity=account_identity(previous["settings"])
+                        )
+                        if last_buy:
+                            state["last_order_at"] = last_buy.isoformat()
+                    # A restart adopts the preserved state only if the new credentials were committed.
+                    state["account_key_rotation"] = [values["exchange"], values["quote"], settings["account_identity"]]
+                    write_json_atomic(self.state_path, state)
                 self.store.commit(values, account)
                 if account_changed:
                     self.invalidate_sessions()

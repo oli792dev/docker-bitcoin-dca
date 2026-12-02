@@ -322,6 +322,24 @@ class ConfigurationTests(unittest.TestCase):
         self.assertNotIn('last_order_at',state)
         self.assertNotIn('different-account-key',self.app.state_path.read_text())
 
+    def test_confirmed_key_rotation_preserves_schedule_after_restart(self):
+        self.ready(startup_delay_seconds=0)
+        self.app._synchronize_state()
+        state = json.loads(self.app.state_path.read_text())
+        state.update(last_order_at="2026-10-30T10:00:00Z", spent="20")
+        self.app.state_path.write_text(json.dumps(state))
+        self.app.save({
+            "current_password": PASSWORD,
+            "same_exchange_account": True,
+            "settings": {"kraken_api_key": "rotated-key"},
+        })
+        restarted = runtime.Runtime(self.app.store, self.app.state_path)
+        restored = json.loads(restarted.state_path.read_text())
+        self.assertEqual(restored["last_order_at"], state["last_order_at"])
+        self.assertEqual(restored["spent"], "20")
+        self.assertEqual(restored["configuration_account"][2], restarted.settings["account_identity"])
+        self.assertNotIn("account_key_rotation", restored)
+
     def test_secret_rotation_preserves_account_binding_and_arming(self):
         self.ready(startup_delay_seconds=0)
         self.app._synchronize_state()

@@ -90,6 +90,19 @@ class ReviewTests(unittest.TestCase):
         withdrawals.reconcile_withdrawals(api,self.settings,force=True)
         self.assertEqual(activity.get_activity_record(record['id'])['withdrawalStatus'],'completed')
 
+    def test_bitvavo_exact_withdrawal_id_beats_amount_and_address_match(self):
+        record = self.record("withdrawal:ref", "TransferOut", status="submitted")
+        record.update(exchange="BITVAVO", withdrawalId="ref", withdrawalAddress="wallet",
+                      grossWithdrawalAmountBtc=".0045")
+        activity.append_activity_records([record])
+        timestamp = int(datetime.fromisoformat(record["row"]["datetime"]).timestamp() * 1000)
+        candidate = {"status": "completed", "amount": ".0044", "fee": ".0001",
+                     "address": "wallet", "timestamp": timestamp}
+        api = Mock()
+        api.btc_withdrawals.return_value = [dict(candidate, id="other"), dict(candidate, id="ref")]
+        withdrawals.reconcile_withdrawals(api, {"exchange": "BITVAVO"}, force=True)
+        self.assertEqual(activity.get_activity_record(record["id"])["withdrawalStatus"], "completed")
+
     def test_ambiguous_history_does_not_confirm_or_duplicate_withdrawals(self):
         record=self.record('withdrawal:ref','TransferOut',status='submitted');record['withdrawalId']='ref'
         activity.append_activity_records([record])
