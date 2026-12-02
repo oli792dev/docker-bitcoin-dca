@@ -178,12 +178,12 @@ input:not([type=checkbox]):not([type=hidden]),select{height:auto;min-height:44px
 input:not([type=checkbox]):not([type=hidden]),select,.controls input,.controls select{font-size:max(16px,1rem);}
 }
 /* Only Settings content scrolls, including short windows and mobile keyboards. */
-.settings-dialog[open]{display:flex;flex-direction:column;height:min(88dvh,900px);max-height:calc(100dvh - 32px);}
-.settings-dialog-header{flex:0 0 auto;}
+.settings-dialog[open]{--settings-inset:var(--space-md);--settings-border:1px;border-width:var(--settings-border);border-radius:calc(var(--corner-radius) + var(--settings-inset));display:flex;flex-direction:column;height:min(88dvh,900px);max-height:calc(100dvh - 32px);}
+.settings-dialog-header{flex:0 0 auto;padding:calc(var(--settings-inset) - var(--settings-border));}
 .settings-dialog iframe{flex:1 1 auto;height:auto;min-height:0;}
 @media (max-width:600px){
 .settings-dialog[open]{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;}
-.settings-dialog-header{padding:max(var(--space-md),env(safe-area-inset-top)) max(var(--space-lg),env(safe-area-inset-right)) var(--space-md) max(var(--space-lg),env(safe-area-inset-left));}
+.settings-dialog-header{padding:max(var(--settings-inset),env(safe-area-inset-top)) max(var(--settings-inset),env(safe-area-inset-right)) var(--settings-inset) max(var(--settings-inset),env(safe-area-inset-left));}
 }
 /* Keep confirmation actions visible while reviewing long changes or a long target. */
 .confirmation-actions,.settings-page dialog>.actions{position:sticky;bottom:0;z-index:1;background:var(--bg);padding-top:var(--space-md);border-top:1px solid var(--line);}

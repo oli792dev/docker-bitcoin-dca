@@ -196,6 +196,24 @@ test('nested dashboard and settings controls have concentric corners', async ({p
     expect(geometry.farRadiusDifference).toBeCloseTo(geometry.top, 1);
     for (const inset of geometry.trailingInsets) expect(inset).toBeCloseTo(geometry.top, 1);
   }
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await page.locator('#openSettings').click();
+  const close = page.locator('#closeSettings');
+  await expect(close).toBeVisible();
+  const dialogCorners = await close.evaluate(button => {
+    const dialog = button.closest('dialog');
+    const outer = dialog.getBoundingClientRect(), inner = button.getBoundingClientRect();
+    const radius = parseFloat(getComputedStyle(dialog).borderTopRightRadius);
+    return {
+      top: inner.top - outer.top,
+      right: outer.right - inner.right,
+      radiusDifference: radius ? radius - parseFloat(getComputedStyle(button).borderTopRightRadius) : null,
+    };
+  });
+  expect(dialogCorners.top).toBeCloseTo(dialogCorners.right, 1);
+  if (dialogCorners.radiusDifference !== null) expect(dialogCorners.radiusDifference).toBeCloseTo(dialogCorners.top, 1);
+  await close.click();
+  await expect(page.locator('#settingsDialog')).toBeHidden();
   await page.locator('.period-activities > summary').click();
   const search = page.locator('#activitySearch');
   await expect(search).toBeVisible();
@@ -226,6 +244,7 @@ test('nested dashboard and settings controls have concentric corners', async ({p
     };
   });
   const buttonRadius = await search.evaluate(input => parseFloat(getComputedStyle(input).borderBottomRightRadius));
+  expect(buttonRadius).toBe(12);
   expect(pagination.radii).toEqual([buttonRadius, buttonRadius, buttonRadius]);
   for (const inset of [pagination.bottom, pagination.right, ...pagination.narrowInsets]) {
     expect(inset).toBeCloseTo(filter.top, 1);

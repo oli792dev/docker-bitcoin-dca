@@ -525,10 +525,11 @@ __DESIGN_CSS__
  --activity-border:1px;
  --activity-inset:var(--space-sm);
  border-width:var(--activity-border);
+ border-radius:calc(var(--corner-radius) + var(--activity-inset));
  padding:calc(var(--activity-inset) - var(--activity-border));
 }
 .redesigned .activity-panel :is(input,select,button.secondary){
- border-radius:max(0px,calc(var(--corner-radius) - var(--activity-inset)));
+ border-radius:var(--corner-radius);
 }
 .redesigned .activity-toolbar{display:flex;justify-content:flex-end;margin-bottom:var(--space-sm);}
 .activity-toolbar input{width:min(240px,100%);min-width:0;min-height:44px;font-size:.82rem;}
