@@ -137,6 +137,10 @@ test('dashboard controls, analysis spacing and modal scroll restoration', async 
   const notesTarget=await rect(page.locator('.dashboard-footnotes>summary'));
   await page.mouse.click(notesTarget.x+8,notesTarget.y+35);
   await expect(page.locator('.dashboard-footnotes')).not.toHaveAttribute('open','');
+  await page.locator('.dashboard-footnotes').evaluate(async details => {
+    details.getBoundingClientRect();
+    await Promise.allSettled(details.getAnimations({subtree: true}).map(animation => animation.finished));
+  });
   const button = page.locator('#openSettings');
   await button.evaluate(el => { el.textContent = 'A deliberately long translated settings button label that must wrap'; el.style.width = '160px'; });
   expect((await rect(button)).height).toBeGreaterThan(44);

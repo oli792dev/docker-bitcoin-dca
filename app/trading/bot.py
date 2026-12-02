@@ -320,12 +320,14 @@ def recover_pending_kraken_withdrawal(api, state, settings, *, state_path: Path 
     return True
 
 
-def maybe_withdraw_btc(api, state, settings, manual_request=None):
+def maybe_withdraw_btc(api, state, settings, manual_request=None, *, reconcile_only=False):
     completed_withdrawal = False
     if manual_request is None and settings["live"]:
         if recover_pending_kraken_withdrawal(api, state, settings):
             return
         reconcile_withdrawals(api, settings)
+        if reconcile_only:
+            return
         last_withdrawal = state.get("last_withdrawal", {})
         last_record = get_activity_record(last_withdrawal.get("activityId", ""))
         status = withdrawal_status(str(last_record.get("withdrawalStatus", ""))) if last_record else ""
@@ -340,6 +342,8 @@ def maybe_withdraw_btc(api, state, settings, manual_request=None):
             for r in withdrawal_records(unresolved=True)
         ):
             return
+    if reconcile_only:
+        return
     if not settings["withdrawals_enabled"] and manual_request is None and not state.get("pending_withdrawal"):
         return
     if not settings["live"]:
@@ -698,14 +702,14 @@ def _run_once(
     withdrawal_error = None
     withdrawal_balance_pending = False
     try:
-        withdrawal_balance_pending = bool(maybe_withdraw_btc(api, state, settings))
+        withdrawal_balance_pending = bool(maybe_withdraw_btc(api, state, settings, reconcile_only=schedule_only))
     except requests.RequestException as exc:
         LOG.warning("Automatic BTC withdrawal check failed; will retry: %s", exc)
         withdrawal_error = WITHDRAWAL_FAILED
     if state.get("pending_withdrawal") and state.get("pending_withdrawal_context", {}).get("result") is None:
         withdrawal_error = WITHDRAWAL_UNCERTAIN
     snapshot = read_dashboard_snapshot()
-    if (
+    if not schedule_only and (
         snapshot.get("withdrawalError") != withdrawal_error
         or bool(snapshot.get("withdrawalBalancePending")) != withdrawal_balance_pending
     ):

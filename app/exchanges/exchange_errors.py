@@ -35,3 +35,7 @@ class UncertainWithdrawalError(ValueError):
 
 class WithdrawalNotReady(ValueError):
     """A withdrawal cannot yet cover its fee; no request was submitted."""
+
+
+class WithdrawalHistoryLimit(ValueError):
+    """The exchange could not enumerate a withdrawal window within its page budget."""

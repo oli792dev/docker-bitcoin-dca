@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 
 import requests
 
-from app.exchanges.exchange_errors import DefinitiveRejection, ExchangeError, WithdrawalNotReady
+from app.exchanges.exchange_errors import DefinitiveRejection, ExchangeError, WithdrawalHistoryLimit, WithdrawalNotReady
 from app.exchanges.permissions import probe_timeout
 from app.exchanges.read_cache import ReadCache
 
@@ -497,7 +497,7 @@ class Kraken:
             cursors.add(cursor)
             params["cursor"] = cursor
         else:
-            raise KrakenAPIError("Kraken withdrawal-history page limit reached")
+            raise WithdrawalHistoryLimit("Kraken withdrawal-history page limit reached")
         withdrawals = []
         for item in result:
             status = item.get("status")

@@ -527,6 +527,33 @@ class ConfigurationTests(unittest.TestCase):
             run.assert_not_called()
 
 
+    def test_startup_withdrawal_checkpoint_splits_a_capped_scan_and_survives_restart(self):
+        from app.exchanges.exchange_errors import WithdrawalHistoryLimit
+
+        self.ready(startup_delay_seconds=0)
+        own_key = "startup-withdrawals:" + self.app.settings["account_identity"]
+        def history(start, end):
+            if end - start >= 1_000_000:
+                raise WithdrawalHistoryLimit("page cap")
+            return [{"status": "completed"}] if start == 0 else [{"status": "processing"}]
+
+        self.app.api.btc_withdrawals.side_effect = history
+        with patch.object(runtime.time, "time", return_value=1000):
+            self.assertTrue(self.app._startup_withdrawals_pending())
+        self.assertEqual(activity.cache_get_many([own_key])[own_key][0], 500_000)
+
+        restarted = runtime.Runtime(self.store, self.app.state_path)
+        with patch.object(runtime.time, "time", return_value=1010):
+            self.assertFalse(restarted._startup_withdrawals_pending())
+            restarted.api.btc_withdrawals.assert_called_once_with(200_000, 1_010_000)
+        self.assertEqual(activity.cache_get_many([own_key])[own_key][0], 1_010_000)
+
+        restarted.settings["account_identity"] = "different-account"
+        restarted.api.btc_withdrawals.reset_mock()
+        with patch.object(runtime.time, "time", return_value=1020):
+            self.assertFalse(restarted._startup_withdrawals_pending())
+        restarted.api.btc_withdrawals.assert_called_once_with(0, 1_020_000)
+
     def test_unchanged_account_binding_does_not_rewrite_scheduling_state(self):
         self.ready(startup_delay_seconds=0)
         self.app._synchronize_state()

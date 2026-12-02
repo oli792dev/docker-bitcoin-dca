@@ -227,6 +227,14 @@ class AuditFixTests(unittest.TestCase):
                     self.assertTrue(state["withdrawal_armed"])
                     self.assertEqual(api.sent, [])
 
+    def test_schedule_only_pass_cannot_submit_a_withdrawal(self):
+        api = self.funded_api()
+        api.balance.side_effect = lambda currency: D(".01") if currency == "BTC" else D("100")
+        api.withdrawal_request.return_value = {"asset": "XBT", "key": "wallet", "amount": ".0099", "fee": ".0001"}
+        api.withdraw_btc.return_value = {"id": "test-withdrawal"}
+        bot.run_once(api, self.settings, 300, schedule_only=True)
+        api.withdraw_btc.assert_not_called()
+
     def test_completed_withdrawal_rearms_even_if_new_bitcoin_already_exceeds_threshold(self):
         from test_manual_withdrawal import API
         api = API('KRAKEN')

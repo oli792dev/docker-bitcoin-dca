@@ -13,6 +13,7 @@ from app.core.purchase_status import PurchaseStatus
 from app.core.security import AttemptLimiter, PasswordConfirmationError, SessionExpiredError
 from app.data.storage import STATE_PATH
 from app.exchanges.exchange import create_exchange
+from app.exchanges.exchange_errors import WithdrawalHistoryLimit
 from app.trading.controls import PAUSE_UNAVAILABLE, pause_status
 from app.trading.identity import account_identity
 
@@ -135,13 +136,7 @@ class Runtime:
         if self.settings["exchange"] == "KRAKEN" and self.state_path.exists():
             state = json.loads(self.state_path.read_text())
             recover_pending_kraken_withdrawal(self.api, state, self.settings, state_path=self.state_path)
-        transfers = self.api.btc_withdrawals(0, int(time.time() * 1000))
-        if not isinstance(transfers, list):
-            raise ValueError("Complete withdrawal status could not be verified.")
-        terminal = {"completed", "success", "failed", "failure", "canceled", "cancelled"}
-        pending = any(
-            not isinstance(item, dict) or str(item.get("status", "")).lower() not in terminal for item in transfers
-        )
+        pending = self._startup_withdrawals_pending()
         reconcile_withdrawals(self.api, self.settings, force=True, submitted_only=True)
         recorded = any(
             row.get("withdrawalStatus") == "submitted" and row.get("exchange") in ("", None, self.settings["exchange"])
@@ -160,6 +155,40 @@ class Runtime:
         self.exchange_check_pending = False
         LOG.info("Startup exchange check passed: no open orders or Bitcoin withdrawals; scheduling may resume")
         return True
+
+    def _startup_withdrawals_pending(self):
+        from app.data.activity import cache_get_many, cache_put_many
+        from app.trading.withdrawals import withdrawal_status
+
+        key = "startup-withdrawals:" + self.settings["account_identity"]
+        end = int(time.time() * 1000)
+        verified, _ = cache_get_many([key]).get(key, (0, 0))
+        if type(verified) is not int or not 0 <= verified <= end:
+            verified = 0
+        # Revisit the boundary for delayed entries and exchange timestamp rounding.
+        windows = [(max(0, verified - 300_000), end)]
+        while windows:
+            start, end = windows.pop()
+            try:
+                transfers = self.api.btc_withdrawals(start, end)
+            except WithdrawalHistoryLimit:
+                if end - start < 2000:
+                    raise
+                middle = (start + end) // 2
+                windows.extend(((middle + 1, end), (start, middle)))
+                continue
+            if not isinstance(transfers, list):
+                raise ValueError("Complete withdrawal status could not be verified.")
+            if any(
+                not isinstance(item, dict)
+                or withdrawal_status(str(item.get("status", ""))) not in ("completed", "failed")
+                for item in transfers
+            ):
+                return True
+            if end > verified:
+                cache_put_many({key: end})
+                verified = end
+        return False
 
     def unresolved(self):
         from app.data.activity import withdrawal_records

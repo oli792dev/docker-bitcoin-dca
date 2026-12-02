@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 
 import requests
 
-from app.exchanges.exchange_errors import DefinitiveRejection, ExchangeError
+from app.exchanges.exchange_errors import DefinitiveRejection, ExchangeError, WithdrawalHistoryLimit
 from app.exchanges.permissions import probe_timeout
 from app.exchanges.read_cache import ReadCache
 
@@ -357,7 +357,7 @@ class Bitvavo:
                 raise ValueError("Bitvavo withdrawal history exceeds the limit at one timestamp.")
             middle = (start + end) // 2
             windows.extend([(start, middle), (middle + 1, end)])
-        raise ValueError("Bitvavo withdrawal-history page limit reached.")
+        raise WithdrawalHistoryLimit("Bitvavo withdrawal-history page limit reached.")
 
     def open_orders(self):
         result = self.request("GET", "/ordersOpen", private=True)
