@@ -26,7 +26,8 @@ let releaseInitialIntervals;
 const requests=[];let waitingStartup=false,waitingDeposit=false,reportFails=false,scheduleFails=false,checks=0,eurOnly=false,priceUnavailable=false,invalidUsdRate=false,withdrawalUnavailable=false,configuredDisplayCurrency="EUR",withdrawalExchange="KRAKEN",withdrawalTarget="Example wallet",withdrawalNetwork="BTC",withdrawalHistoryEmpty=false;
 let withdrawalHistory=[{timestamp:Date.parse('2026-10-20T12:00:00.456Z'),startTimestamp:0,analysisStartTimestamp:Date.parse('2026-10-17T12:00:00Z')},{timestamp:Date.parse('2026-10-23T12:00:00Z'),startTimestamp:Date.parse('2026-10-20T12:00:00Z')}];
 const response=data=>({ok:true,json:async()=>data});
-const context={document:{getElementById:get,createElement:()=>new Element()},localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)},Intl,Date,URL,URLSearchParams,console,alert(){throw Error('Withdrawal must not use a browser alert')},confirm:()=>false,setInterval(){},setTimeout(fn,ms){if(['refreshPurchaseSchedule','refreshDashboard'].includes(fn.name)){dashboardPollTimers.push(ms);dashboardPollCallbacks.push(fn);return dashboardPollTimers.length}if(ms===120000){expiryCallback=fn;return 1}if(ms===10000)slowerPolls++;queueMicrotask(fn)},clearTimeout(){},window:{location:{reload(){throw Error('Unexpected reload')}}},fetch:async(url,options)=>{
+const documentEvents={};
+const context={document:{getElementById:get,createElement:()=>new Element(),addEventListener:(name,fn)=>documentEvents[name]=fn},localStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)},Intl,Date,URL,URLSearchParams,console,alert(){throw Error('Withdrawal must not use a browser alert')},confirm:()=>false,setInterval(){},setTimeout(fn,ms){if(['refreshPurchaseSchedule','refreshDashboard'].includes(fn.name)){dashboardPollTimers.push(ms);dashboardPollCallbacks.push(fn);return dashboardPollTimers.length}if(ms===120000){expiryCallback=fn;return 1}if(ms===10000)slowerPolls++;queueMicrotask(fn)},clearTimeout(){},window:{location:{reload(){throw Error('Unexpected reload')}}},fetch:async(url,options)=>{
  requests.push(url);const parsed=new URL(url,'http://example.test');
  if(parsed.pathname==='/api/schedule'&&scheduleFails)throw Error('Schedule offline');
  if(parsed.pathname==='/api/settings/report-period')return response({from:JSON.parse(options.body).from});
@@ -162,7 +163,7 @@ const settle=async()=>{for(let i=0;i<8;i++)await new Promise(setImmediate)};
  const preview=await vm.runInContext("withdrawalPost('/api/withdrawal/preview',{})",context);
  assert.equal(preview.token,'single-use');assert.equal(checks,2);
  assert.equal(requests.filter(u=>u==='/api/withdrawal/preview').length,1);
- slowWithdrawalPolls=601;
+ slowWithdrawalPolls=62;
  assert.equal((await vm.runInContext("withdrawalPost('/api/withdrawal/preview',{})",context)).token,'single-use');
  assert.equal(slowerPolls,2);
  eurOnly=true;await vm.runInContext('loadAnalytics()',context);
@@ -428,6 +429,15 @@ const settle=async()=>{for(let i=0;i<8;i++)await new Promise(setImmediate)};
  assert.deepEqual([get('start').value,get('end').value],retainDates);
  get('cancelRange').handlers.click();
 
+ const scheduleCount=requests.filter(u=>u==='/api/schedule').length;
+ context.document.hidden=true;
+ documentEvents.visibilitychange();
+ await vm.runInContext('refreshDashboard()',context);
+ assert.equal(requests.filter(u=>u==='/api/schedule').length,scheduleCount);
+ context.document.hidden=false;
+ documentEvents.visibilitychange();
+ await settle();
+ assert.equal(requests.filter(u=>u==='/api/schedule').length,scheduleCount+1);
  console.log('Dashboard regressions passed: interval dates, server pages, mixed-currency rows/totals and queued preview polling');
 })().catch(e=>{console.error(e);process.exit(1)});
 

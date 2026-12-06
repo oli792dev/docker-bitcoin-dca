@@ -39,6 +39,23 @@ class ReviewTests(unittest.TestCase):
             if status:r['withdrawalStatus']=status
         return r
 
+    def test_ledger_balance_reuses_revision_until_activity_changes(self):
+        activity.append_activity_records([self.record()])
+        with patch.object(activity, "_balance", wraps=activity._balance) as aggregate:
+            self.assertEqual(activity.ledger_balance(), D(".0045"))
+            self.assertEqual(activity.ledger_balance(), D(".0045"))
+            self.assertEqual(aggregate.call_count, 1)
+            activity.append_activity_records([self.record("second")])
+            self.assertEqual(activity.ledger_balance(), D(".0090"))
+            self.assertEqual(aggregate.call_count, 2)
+
+    def test_unchanged_dashboard_schedule_is_not_written(self):
+        with patch.object(bot, "write_dashboard_snapshot", wraps=bot.write_dashboard_snapshot) as write:
+            bot.update_dashboard_schedule(None, bot.PurchaseStatus.WAITING_DEPOSIT)
+            bot.update_dashboard_snapshot(self.settings, D("10"), D("80000"))
+            bot.update_dashboard_schedule(None, bot.PurchaseStatus.WAITING_DEPOSIT)
+            self.assertEqual(write.call_count, 2)
+
     def test_initialized_database_reads_skip_schema_work_and_unknown_versions_fail_closed(self):
         import sqlite3
         activity.append_activity_records([self.record()])
@@ -455,6 +472,20 @@ class ReviewTests(unittest.TestCase):
             account.stop.set();account.thread.join(2)
             self.assertFalse(account.thread.is_alive())
             self.assertFalse(healthcheck.healthy(self.root/'health.json'))
+
+    def test_pending_order_backoff_resets_after_successful_read(self):
+        from app.trading.orders import reconcile_pending_order
+
+        api = Mock()
+        api.get_order.side_effect = [bot.requests.Timeout("offline")] * 2 + [{"status": "open"}]
+        state = {"pending_order": {"symbol": "BTC-EUR", "clientOrderId": "pending"}}
+        with patch.object(bot, "save_state"), patch.object(bot, "update_dashboard_schedule"):
+            io = bot._reconciliation_io()
+            for expected in (30, 60, 30):
+                state["pending_order"]["nextStatusCheckAt"] = 0
+                self.assertEqual(reconcile_pending_order(api, state, self.root / "state.json", self.settings, 300, io), expected)
+        self.assertNotIn("statusReadFailures", state["pending_order"])
+        api.buy_btc.assert_not_called()
 
     def test_worker_retries_failed_cycle_instead_of_silently_stopping(self):
         succeeded=threading.Event();calls=[]

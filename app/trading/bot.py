@@ -207,6 +207,7 @@ def update_dashboard_snapshot(settings, quote_balance, price, btc_balance=None):
             "nextPurchaseAt": previous.get("nextPurchaseAt"),
             "nextPurchaseStatus": previous.get("nextPurchaseStatus", "Schedule pending"),
             "nextPurchaseStatusCode": previous.get("nextPurchaseStatusCode", PurchaseStatus.UNKNOWN),
+            "withdrawalForecastPlan": previous.get("withdrawalForecastPlan"),
             "withdrawalError": previous.get("withdrawalError"),
             "withdrawalBalancePending": previous.get("withdrawalBalancePending"),
             "updatedAt": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z"),
@@ -216,15 +217,17 @@ def update_dashboard_snapshot(settings, quote_balance, price, btc_balance=None):
 
 def update_dashboard_schedule(next_purchase_at, status: PurchaseStatus, forecast_plan=None, *, detail=""):
     snapshot = read_dashboard_snapshot()
-    snapshot["nextPurchaseAt"] = (
-        next_purchase_at.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    schedule = {
+        "nextPurchaseAt": next_purchase_at.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
         if next_purchase_at is not None
-        else None
-    )
-    snapshot["nextPurchaseStatusCode"] = status.value
-    snapshot["nextPurchaseStatus"] = PURCHASE_LABELS[status].format(detail=detail)
-    snapshot["withdrawalForecastPlan"] = forecast_plan
-    write_dashboard_snapshot(snapshot)
+        else None,
+        "nextPurchaseStatusCode": status.value,
+        "nextPurchaseStatus": PURCHASE_LABELS[status].format(detail=detail),
+        "withdrawalForecastPlan": forecast_plan,
+    }
+    if any(key not in snapshot or snapshot[key] != value for key, value in schedule.items()):
+        snapshot.update(schedule)
+        write_dashboard_snapshot(snapshot)
 
 
 def persist_bot_buy(api, order, settings, event_id, fallback_timestamp_ms):

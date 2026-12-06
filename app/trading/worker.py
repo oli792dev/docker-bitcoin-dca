@@ -101,27 +101,33 @@ class Worker:
     def run(self):
         self.running = True
         due = time.monotonic()
+        read_failures = 0
         try:
             while not self.stop.is_set():
                 self.heartbeat()
                 if self.reconfigure.is_set():
                     self.reconfigure.clear()
+                    read_failures = 0
                     due = time.monotonic()
                 # Due checks take precedence even when manual requests keep arriving.
                 if time.monotonic() >= due:
                     try:
                         wait = self.cycle()
+                        read_failures = 0
                         self.last_error = None
                         self.last_success = time.time()
                         due = time.monotonic() + min(self.interval, max(1, int(wait or self.interval)))
                     except Exception as exc:
                         self.last_error = str(exc)
                         if isinstance(exc, requests.RequestException):
+                            read_failures = min(read_failures + 1, 5)
                             LOG.warning("Account check failed; worker will retry: %s", exc)
                             LOG.debug("Account check network failure", exc_info=True)
                         else:
+                            read_failures = 0
                             LOG.exception("Account check failed; worker will retry.")
-                        due = time.monotonic() + self.interval
+                        delay = min(self.interval * 2 ** max(0, read_failures - 1), max(900, self.interval))
+                        due = time.monotonic() + delay
                     continue
                 try:
                     job_id, action, session, token = self.queue.get(timeout=min(1, max(0, due - time.monotonic())))

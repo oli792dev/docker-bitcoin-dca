@@ -10,6 +10,7 @@ import time
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
+from functools import lru_cache
 from pathlib import Path
 from secrets import token_hex
 from threading import RLock
@@ -253,6 +254,12 @@ def _balance(db):
 
 
 def ledger_balance():
+    with _ACTIVITY_LOCK:
+        return _ledger_balance_at_revision(ACTIVITY_PATH, activity_revision())
+
+
+@lru_cache(maxsize=1)
+def _ledger_balance_at_revision(_path, _revision):
     with _db() as db:
         return _balance(db)
 
@@ -261,6 +268,12 @@ _DECIMAL_SEARCH = re.compile(
     r"[€$]?-?(?:[0-9]+[.,][0-9]+|[0-9]{1,3}(?:,[0-9]{3})+\.[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+)(?:[€$]|/btc)?"
 )
 _DECIMAL_SEPARATORS = str.maketrans(".,", ",.")
+
+
+@lru_cache(maxsize=32)
+def _search_terms(query):
+    terms = tuple((term, bool(_DECIMAL_SEARCH.fullmatch(term))) for term in query.casefold().split())
+    return terms, any(re.search(r"[0-9€$/]", term) for term, _ in terms), all(exact for _, exact in terms)
 
 
 def _matches_search(payload, query, zone=UTC, source_currency="", rate=1.0):
@@ -278,38 +291,41 @@ def _matches_search(payload, query, zone=UTC, source_currency="", rate=1.0):
     converted = bool(source_currency and currency == source_currency)
     if converted:
         currency = "EUR" if source_currency == "USD" else "USD"
-    searchable_row = {key: value for key, value in row.items() if key not in ("amount", "price", "fee", "shares")}
-    if converted:
-        searchable_row["currency"] = currency
-    text = values({**record, "row": searchable_row})
-    stamp = row.get("datetime")
-    if stamp:
-        parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-        parsed = parsed.replace(tzinfo=parsed.tzinfo or UTC).astimezone(zone)
-        text += " " + parsed.strftime("%d/%m/%Y %H:%M:%S %d.%m.%Y")
-    aliases = {"Buy": "buy kauf", "TransferOut": "withdrawal auszahlung", "Deposit": "deposit einzahlung"}
-    text += " " + aliases.get(row.get("type"), "")
-    if record.get("simulated"):
-        text += " simulation simuliert"
-    elif (
-        row.get("type") == "Buy"
-        and record.get("purchaseStatus", "confirmed") == "confirmed"
-        or record.get("depositStatus") == "confirmed"
-        or record.get("withdrawalStatus") == "completed"
-    ):
-        text += " confirmed bestätigt completed abgeschlossen"
-    status = str(record.get("withdrawalStatus", record.get("purchaseStatus", ""))).lower()
-    text += " " + {
-        "submitted": "pending ausstehend eingereicht",
-        "failed": "fehlgeschlagen",
-        "canceled": "cancelled storniert abgebrochen",
-        "cancelled": "canceled storniert abgebrochen",
-        "unverified": "unverified unbestätigt ungeprüft",
-    }.get(status, "")
-    terms = query.casefold().split()
-    if not any(re.search(r"[0-9€$/]", term) for term in terms):
-        text += " " + text.replace(".", ",")
-        return all(term in text for term in terms)
+    terms, needs_numbers, numbers_only = _search_terms(query)
+    if numbers_only and not terms:
+        return True
+    if not numbers_only:
+        searchable_row = {key: value for key, value in row.items() if key not in ("amount", "price", "fee", "shares")}
+        if converted:
+            searchable_row["currency"] = currency
+        text = values({**record, "row": searchable_row})
+        stamp = row.get("datetime")
+        if stamp:
+            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            parsed = parsed.replace(tzinfo=parsed.tzinfo or UTC).astimezone(zone)
+            text += " " + parsed.strftime("%d/%m/%Y %H:%M:%S %d.%m.%Y")
+        aliases = {"Buy": "buy kauf", "TransferOut": "withdrawal auszahlung", "Deposit": "deposit einzahlung"}
+        text += " " + aliases.get(row.get("type"), "")
+        if record.get("simulated"):
+            text += " simulation simuliert"
+        elif (
+            row.get("type") == "Buy"
+            and record.get("purchaseStatus", "confirmed") == "confirmed"
+            or record.get("depositStatus") == "confirmed"
+            or record.get("withdrawalStatus") == "completed"
+        ):
+            text += " confirmed bestätigt completed abgeschlossen"
+        status = str(record.get("withdrawalStatus", record.get("purchaseStatus", ""))).lower()
+        text += " " + {
+            "submitted": "pending ausstehend eingereicht",
+            "failed": "fehlgeschlagen",
+            "canceled": "cancelled storniert abgebrochen",
+            "cancelled": "canceled storniert abgebrochen",
+            "unverified": "unverified unbestätigt ungeprüft",
+        }.get(status, "")
+        if not needs_numbers:
+            text += " " + text.replace(".", ",")
+            return all(term in text for term, _ in terms)
     symbol = {"EUR": "€", "USD": "$"}.get(currency, "")
     visible_numbers = set()
     fields = {"amount": 2}
@@ -326,7 +342,7 @@ def _matches_search(payload, query, zone=UTC, source_currency="", rate=1.0):
         if not number.is_finite() or number.adjusted() >= 20:
             continue
         rounded = number.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
-        for grouping in ("", ","):
+        for grouping in ("", ",") if rounded.copy_abs() >= 1000 else ("",):
             formatted = format(rounded, f"{grouping}.{places}f")
             if field == "shares":
                 formatted = formatted.rstrip("0").rstrip(".")
@@ -336,9 +352,11 @@ def _matches_search(payload, query, zone=UTC, source_currency="", rate=1.0):
                     visible_numbers.update((symbol + value, value + symbol))
                 if field == "price":
                     visible_numbers.update((value + "/btc", symbol + value + "/btc"))
+    if numbers_only:
+        return all(term in visible_numbers for term, _ in terms)
     text += " " + " ".join(visible_numbers)
     text += " " + text.replace(".", ",")
-    return all(term in visible_numbers if _DECIMAL_SEARCH.fullmatch(term) else term in text for term in terms)
+    return all(term in visible_numbers if exact else term in text for term, exact in terms)
 
 
 @contextmanager

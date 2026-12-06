@@ -74,6 +74,7 @@ function purchaseExplanationText(schedule){
  return text.join(' ');
 }
 let dashboardRefreshSeconds=30,scheduleRefreshTimer=null,lastReportData=null,lastAccountMarket=null,lastReportMarket=null,lastPurchaseMarket=null;
+let scheduleFailures=0;
 let activityRevision,reportConfigurationRevision,lastReportKey,lastReportReadAt=0,lastReportEnd=0;
 async function refreshPurchaseSchedule(){
  const request=++scheduleRequest;
@@ -82,6 +83,7 @@ async function refreshPurchaseSchedule(){
   if(response.status===401){window.location.reload();return}
   if(!response.ok)throw new Error("Schedule unavailable");
   const schedule=await response.json();if(request!==scheduleRequest)return;const target=Date.parse(schedule.nextPurchaseAt),serverTime=Date.parse(schedule.serverTime);
+  scheduleFailures=0;
   const refresh=Number(schedule.dashboardRefreshSeconds);
   if(Number.isInteger(refresh)&&refresh>=5&&refresh<=3600)dashboardRefreshSeconds=refresh;
   scheduleClockOffset=Number.isFinite(serverTime)?serverTime-Date.now():0;
@@ -142,10 +144,14 @@ async function refreshPurchaseSchedule(){
   $('automaticWithdrawalCard').classList.toggle('withdrawal-disabled',!schedule.withdrawalsEnabled);
   $('withdrawalDisabledHint').hidden=!!schedule.withdrawalsEnabled;
   $('withdrawalHeading').textContent=t(schedule.withdrawalsEnabled?'Automatic withdrawal':'Automatic withdrawal disabled');
- }catch(e){if(request===scheduleRequest){activityRevision=undefined;lastAccountMarket=null;$("botStatusLabel").textContent=t("Connection unavailable; showing previous values");updateStatusLight("error")}}
- finally{if(request===scheduleRequest){clearTimeout(scheduleRefreshTimer);scheduleRefreshTimer=setTimeout(refreshDashboard,dashboardRefreshSeconds*1000)}}
+ }catch(e){if(request===scheduleRequest){scheduleFailures=Math.min(scheduleFailures+1,4);activityRevision=undefined;lastAccountMarket=null;$("botStatusLabel").textContent=t("Connection unavailable; showing previous values");updateStatusLight("error")}}
+ finally{if(request===scheduleRequest){clearTimeout(scheduleRefreshTimer);if(!document.hidden){const delay=Math.min(dashboardRefreshSeconds*2**scheduleFailures,Math.max(dashboardRefreshSeconds,300));scheduleRefreshTimer=setTimeout(refreshDashboard,delay*1000)}}}
 }
-setInterval(renderPurchaseCountdown,1000);
+setInterval(()=>{if(!document.hidden)renderPurchaseCountdown()},1000);
+document.addEventListener?.('visibilitychange',()=>{
+ clearTimeout(scheduleRefreshTimer);
+ if(!document.hidden){renderPurchaseCountdown();void refreshDashboard()}
+});
 
 function showError(message){$("error").textContent=t(message||"");$("error").classList.toggle("hidden",!message)}
 function logUiEvent(event){
@@ -521,7 +527,7 @@ async function withdrawalPost(path, body){
   if(job.state==="failed")throw new Error(job.error);
   if(job.state==="completed")return job.result;
   if(job.state!=="queued"&&job.state!=="running")throw new Error("The request is still unresolved. Check exchange status before starting another withdrawal.");
-  await new Promise(resolve=>setTimeout(resolve,i<599?1000:10000));
+  await new Promise(resolve=>setTimeout(resolve,i<5?1000:i<60?5000:10000));
  }
 }
 async function loadWithdrawalConfiguration(){
@@ -564,6 +570,7 @@ async function requestManualWithdrawal(){
  finally{actionFeedback("withdraw",null,false,false)}
 }
 async function refreshDashboard(force=false){
+ if(document.hidden&&!force)return;
  const scheduled=refreshPurchaseSchedule(),schedule=scheduleRequest;
  await scheduled;
  if(schedule!==scheduleRequest)return;

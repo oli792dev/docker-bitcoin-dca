@@ -29,8 +29,11 @@ class ReconciliationIO:
     transport_error: type[Exception]
 
 
-def defer_order_check(state: dict[str, Any], state_path: Path, settings: dict[str, Any], io: ReconciliationIO) -> int:
-    delay = int(settings["order_status_check_seconds"])
+def defer_order_check(
+    state: dict[str, Any], state_path: Path, settings: dict[str, Any], io: ReconciliationIO, *, delay: int | None = None
+) -> int:
+    if delay is None:
+        delay = int(settings["order_status_check_seconds"])
     state["pending_order"]["nextStatusCheckAt"] = int(time.time() * 1000) + delay * 1000
     io.save(state_path, state)
     return delay
@@ -59,6 +62,9 @@ def reconcile_pending_order(
     try:
         order = api.get_order(symbol, pending["clientOrderId"], pending.get("exchangeOrderId"))
     except io.transport_error as exc:
+        failures = min(pending.get("statusReadFailures", 0) + 1, 9)
+        pending["statusReadFailures"] = failures
+        delay = min(delay * 2 ** (failures - 1), max(300, delay))
         LOG.warning(
             "%s order %s could not be confirmed: %s. No new order will be sent; checking again in %ss.",
             settings["exchange"],
@@ -66,8 +72,9 @@ def reconcile_pending_order(
             exc,
             delay,
         )
-        return defer_order_check(state, state_path, settings, io)
+        return defer_order_check(state, state_path, settings, io, delay=delay)
 
+    pending.pop("statusReadFailures", None)
     status = str(order.get("status", "")).lower()
     if status not in ("closed", "filled", "canceled", "cancelled", "expired", "rejected"):
         log_transition(
